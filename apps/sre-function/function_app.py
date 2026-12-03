@@ -17,8 +17,9 @@ app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
 _ADO_ORG     = os.environ["ADO_ORG"]                           # https://dev.azure.com/YOUR_ORG
 _ADO_PAT     = os.environ["ADO_PAT"]                           # Personal Access Token
 _ADO_PROJECT = os.environ["ADO_PROJECT"]                       # ADO project name
-_STORY_TYPE  = os.environ.get("ADO_STORY_TYPE", "User Story")  # "Product Backlog Item" for Scrum
-_SRE_TAG     = os.environ.get("ADO_SRE_TAG", "sre-agent")      # Tag SRE Agent puts on Bugs
+_BUG_TYPE    = os.environ.get("ADO_BUG_TYPE",   "Bug")         # "Issue" for Basic process template
+_STORY_TYPE  = os.environ.get("ADO_STORY_TYPE", "User Story")  # "Task" for Basic, "PBI" for Scrum
+_SRE_TAG     = os.environ.get("ADO_SRE_TAG",    "sre-agent")   # Tag SRE Agent puts on incidents
 
 
 # ── ADO REST helpers ───────────────────────────────────────────────────────────
@@ -92,8 +93,8 @@ def sre_webhook(req: func.HttpRequest) -> func.HttpResponse:
     tags     = fields.get("System.Tags", "")
     wi_id    = resource.get("id")
 
-    if wi_type != "Bug":
-        return _json({"skipped": True, "reason": f"work item type is {wi_type!r}"})
+    if wi_type != _BUG_TYPE:
+        return _json({"skipped": True, "reason": f"work item type is {wi_type!r}, expected {_BUG_TYPE!r}"})
 
     if _SRE_TAG not in tags:
         return _json({"skipped": True, "reason": f"tag {_SRE_TAG!r} not present"})

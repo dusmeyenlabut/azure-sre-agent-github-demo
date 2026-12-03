@@ -3,10 +3,11 @@
   "Values": {
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "FUNCTIONS_WORKER_RUNTIME": "python",
-    "ADO_ORG": "https://dev.azure.com/YOUR_ORG",
+    "ADO_ORG": "https://dev.azure.com/bingolbrk91",
     "ADO_PAT": "YOUR_PAT_HERE",
-    "ADO_PROJECT": "YOUR_PROJECT_NAME",
+    "ADO_PROJECT": "sre-demo",
     "ADO_STORY_TYPE": "User Story",
-    "ADO_SRE_TAG": "sre-agent"
+    "ADO_SRE_TAG": "sre-agent",
+    "ADO_BUG_TYPE": "Bug"
   }
 }
