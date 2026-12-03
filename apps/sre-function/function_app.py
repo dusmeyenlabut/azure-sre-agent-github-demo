@@ -173,7 +173,7 @@ def extract_file_path(description: str) -> str | None:
 
 
 def call_coding_agent(title: str, description: str, file_path: str, source: str) -> str:
-    """Call the OpenAI-compatible coding agent. Returns a unified diff."""
+    """Call the OpenAI-compatible coding agent. Returns the full fixed file content."""
     prompt = f"""You are a code repair agent. Fix the bug described below.
 
 ## Incident
@@ -187,13 +187,8 @@ def call_coding_agent(title: str, description: str, file_path: str, source: str)
 {source}
 ```
 
-Return ONLY a unified diff:
---- a/{file_path}
-+++ b/{file_path}
-@@ ... @@
-...
-
-No explanations. No markdown fences. Just the diff."""
+Return ONLY the complete fixed Python file content.
+No explanations. No markdown fences. No diff. Just the raw Python code."""
 
     r = requests.post(
         f"{_AGENT_URL}/chat/completions",
@@ -206,19 +201,12 @@ No explanations. No markdown fences. Just the diff."""
         timeout=120,
     )
     r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"].strip()
-
-
-def apply_diff(source: str, diff: str) -> str:
-    """Apply a unified diff to source content using patch-ng."""
-    import patch as patch_lib
-    pset = patch_lib.fromstring(diff.encode())
-    if not pset:
-        raise ValueError("Could not parse diff returned by coding agent")
-    result = pset.apply(source.encode())
-    if result is False:
-        raise ValueError("Diff did not apply cleanly")
-    return result.decode()
+    content = r.json()["choices"][0]["message"]["content"].strip()
+    # Strip markdown fences if the model added them anyway
+    if content.startswith("```"):
+        content = re.sub(r"^```[a-z]*\n?", "", content)
+        content = re.sub(r"\n?```$", "", content)
+    return content
 
 
 # ── Webhook handler ────────────────────────────────────────────────────────────
@@ -267,8 +255,7 @@ def sre_webhook(req: func.HttpRequest) -> func.HttpResponse:
 
     try:
         source, blob_sha = gh_get_file(file_path)
-        diff             = call_coding_agent(title, description, file_path, source)
-        patched          = apply_diff(source, diff)
+        patched          = call_coding_agent(title, description, file_path, source)
         branch           = f"fix/sre-{wi_id}"
         pr_url           = gh_create_pr(branch, file_path, patched, blob_sha, title, task_id)
         add_task_comment(task_id, f"Fix PR opened: {pr_url}")
