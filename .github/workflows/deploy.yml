@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "apps/**"
+      - "infra/modules/sre-function/**"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
@@ -54,6 +55,8 @@ jobs:
           echo "acr=$(terraform output -raw container_registry_name)"        >> "$GITHUB_OUTPUT"
           echo "app=$(terraform output -raw backend_container_app_name)"     >> "$GITHUB_OUTPUT"
           echo "job=$(terraform output -raw load_generator_job_name)"        >> "$GITHUB_OUTPUT"
+          fn=$(terraform output -raw sre_function_app_name 2>/dev/null || echo "")
+          echo "fn=$fn"                                                       >> "$GITHUB_OUTPUT"
 
       - name: Build & Push sre-api
         run: |
@@ -88,3 +91,4 @@ jobs:
             --name           "${{ steps.tf.outputs.job }}" \
             --resource-group "${{ steps.tf.outputs.rg }}" \
             --image          "${{ steps.tf.outputs.acr }}.azurecr.io/sre-loadgen:${{ github.sha }}"
+

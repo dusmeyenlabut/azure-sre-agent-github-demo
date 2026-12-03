@@ -118,6 +118,35 @@ module "sre_agent" {
   depends_on = [module.monitor]
 }
 
+# SRE Function Module (SRE Webhook + coding agent integration)
+module "sre_function" {
+  count  = var.enable_sre_function ? 1 : 0
+  source = "./modules/sre-function"
+
+  resource_group_name            = azurerm_resource_group.main.name
+  location                       = var.location
+  resource_token                 = local.resource_token
+  key_vault_id                   = module.security.key_vault_id
+  app_insights_connection_string = module.monitor.application_insights_connection_string
+
+  ado_org        = var.ado_org
+  ado_project    = var.ado_project
+  ado_pat        = var.ado_pat
+  ado_bug_type   = var.ado_bug_type
+  ado_story_type = var.ado_story_type
+  ado_sre_tag    = var.ado_sre_tag
+
+  github_owner = var.github_owner
+  github_repo  = var.github_repo
+  github_token = var.github_token
+
+  coding_agent_url   = var.coding_agent_url
+  coding_agent_key   = var.coding_agent_key
+  coding_agent_model = var.coding_agent_model
+
+  depends_on = [module.security, module.monitor]
+}
+
 # Apps Module (Backend API Container App)
 module "apps" {
   source = "./modules/apps"

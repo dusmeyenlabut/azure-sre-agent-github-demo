@@ -3,10 +3,19 @@
   "Values": {
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "FUNCTIONS_WORKER_RUNTIME": "python",
-    "ADO_ORG": "https://dev.azure.com/YOUR_ORG",
+    "ADO_ORG": "https://dev.azure.com/bingolbrk91",
     "ADO_PAT": "YOUR_PAT_HERE",
-    "ADO_PROJECT": "YOUR_PROJECT_NAME",
+    "ADO_PROJECT": "sre-demo",
     "ADO_STORY_TYPE": "User Story",
-    "ADO_SRE_TAG": "sre-agent"
+    "ADO_SRE_TAG": "sre-agent",
+    "ADO_BUG_TYPE": "Bug",
+
+    "GITHUB_TOKEN": "YOUR_GITHUB_PAT_HERE",
+    "GITHUB_OWNER": "YOUR_GITHUB_ORG_OR_USER",
+    "GITHUB_REPO": "YOUR_REPO_NAME",
+
+    "CODING_AGENT_URL": "https://YOUR_AGENT_ENDPOINT",
+    "CODING_AGENT_KEY": "YOUR_AGENT_API_KEY",
+    "CODING_AGENT_MODEL": "gpt-4o"
   }
 }
