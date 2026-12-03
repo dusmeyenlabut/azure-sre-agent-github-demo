@@ -91,6 +91,60 @@ az login
 
 ---
 
+## Cleanup — Destroy All Resources
+
+When you are done testing, delete everything to avoid ongoing charges.
+
+### 1. Destroy the SRE Function infrastructure
+
+```bash
+cd infra
+
+export ARM_ACCESS_KEY=$(az storage account keys list \
+  --account-name stotfsred6898f07 \
+  --resource-group rg-tfstate-sre \
+  --query "[0].value" -o tsv)
+
+export TF_VAR_ado_pat="YOUR_ADO_PAT"
+export TF_VAR_github_token="YOUR_GITHUB_TOKEN"
+export TF_VAR_coding_agent_key="YOUR_AGENT_KEY"
+
+terraform destroy \
+  -target=module.sre_function \
+  -target=module.monitor \
+  -target=module.security \
+  -auto-approve
+```
+
+### 2. Destroy the resource group and remaining resources
+
+```bash
+terraform destroy -auto-approve
+```
+
+### 3. Delete the Terraform state backend
+
+```bash
+az storage account delete \
+  --name stotfsred6898f07 \
+  --resource-group rg-tfstate-sre \
+  --yes
+
+az group delete \
+  --name rg-tfstate-sre \
+  --yes --no-wait
+```
+
+### 4. Verify nothing is left
+
+```bash
+az group list --query "[?contains(name,'sre')].name" -o table
+```
+
+> **Tip:** `terraform destroy` removes resources in dependency order — SRE Function first, then shared infrastructure. Steps 1 and 2 can be combined into a single `terraform destroy -auto-approve` if the full infra was deployed together.
+
+---
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE.md).

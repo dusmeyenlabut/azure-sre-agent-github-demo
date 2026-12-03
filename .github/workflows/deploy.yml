@@ -92,16 +92,3 @@ jobs:
             --resource-group "${{ steps.tf.outputs.rg }}" \
             --image          "${{ steps.tf.outputs.acr }}.azurecr.io/sre-loadgen:${{ github.sha }}"
 
-      - name: Deploy SRE Function App
-        if: steps.tf.outputs.fn != ''
-        run: |
-          cd apps/sre-function
-          zip -r ../../sre-function.zip . \
-            --exclude ".venv/*" \
-            --exclude "__pycache__/*" \
-            --exclude "local.settings.json"
-          az functionapp deployment source config-zip \
-            --resource-group "${{ steps.tf.outputs.rg }}" \
-            --name           "${{ steps.tf.outputs.fn }}" \
-            --src            ../../sre-function.zip \
-            --build-remote   true
