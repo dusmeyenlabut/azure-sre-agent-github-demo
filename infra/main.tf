@@ -37,6 +37,11 @@ locals {
 resource "azurerm_resource_group" "main" {
   name     = local.resource_group_name
   location = var.location
+
+  lifecycle {
+    # Prevent accidental deletion of the resource group
+    prevent_destroy = true
+  }
 }
 
 # Security Module (Key Vault, Managed Identity)
