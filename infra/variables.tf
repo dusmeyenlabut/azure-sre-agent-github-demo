@@ -112,3 +112,86 @@ variable "exception_spike_threshold" {
   type        = number
   default     = 0
 }
+
+# ── SRE Function ─────────────────────────────────────────────────────────────
+
+variable "enable_sre_function" {
+  description = "Deploy the SRE webhook Azure Function."
+  type        = bool
+  default     = false
+}
+
+variable "ado_org" {
+  description = "ADO organization URL (e.g. https://dev.azure.com/myorg)"
+  type        = string
+  default     = ""
+}
+
+variable "ado_project" {
+  description = "ADO project name"
+  type        = string
+  default     = ""
+}
+
+variable "ado_pat" {
+  description = "ADO Personal Access Token (Work Items read/write)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "ado_bug_type" {
+  description = "Work item type the SRE Agent creates (Basic=Issue, Agile=Bug, Scrum=Bug)"
+  type        = string
+  default     = "Bug"
+}
+
+variable "ado_story_type" {
+  description = "Work item type the Function creates as a linked task (Basic=Task, Agile=User Story, Scrum=PBI)"
+  type        = string
+  default     = "User Story"
+}
+
+variable "ado_sre_tag" {
+  description = "Tag the SRE Agent sets on work items; used to filter webhook events"
+  type        = string
+  default     = "sre-agent"
+}
+
+variable "github_owner" {
+  description = "GitHub org or user that owns the repo"
+  type        = string
+  default     = ""
+}
+
+variable "github_repo" {
+  description = "GitHub repository name"
+  type        = string
+  default     = ""
+}
+
+variable "github_token" {
+  description = "GitHub PAT with repo read/write and pull_requests scopes"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "coding_agent_url" {
+  description = "OpenAI-compatible coding agent base URL (e.g. https://my-hub.example.com/v1)"
+  type        = string
+  default     = ""
+}
+
+variable "coding_agent_key" {
+  description = "API key for the coding agent endpoint"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "coding_agent_model" {
+  description = "Model name to pass to the coding agent"
+  type        = string
+  default     = "gpt-4o"
+}

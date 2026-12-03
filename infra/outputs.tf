@@ -82,3 +82,13 @@ output "sre_agent_identity_id" {
   description = "Resource ID of the SRE agent's managed identity (empty when enable_sre_agent = false)"
   value       = var.enable_sre_agent ? module.sre_agent[0].identity_id : ""
 }
+
+output "sre_function_app_name" {
+  description = "Name of the SRE webhook Function App (empty when enable_sre_function = false)"
+  value       = var.enable_sre_function ? module.sre_function[0].function_app_name : ""
+}
+
+output "sre_function_webhook_url" {
+  description = "Base webhook URL — append ?code=<function-key> for the full ADO Service Hook URL"
+  value       = var.enable_sre_function ? module.sre_function[0].webhook_url_base : ""
+}

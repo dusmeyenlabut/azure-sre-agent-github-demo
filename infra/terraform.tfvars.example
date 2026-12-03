@@ -13,3 +13,26 @@ location         = "eastus2"                                # Azure region
 enable_sre_agent       = true
 sre_agent_name         = "sre-agent"
 sre_agent_access_level = "High"   # High = Reader + Contributor; Low = Reader only
+
+# SRE Function (set to true to deploy the webhook Azure Function)
+enable_sre_function = true
+
+# ADO
+ado_org        = "https://dev.azure.com/YOUR_ORG"
+ado_project    = "YOUR_PROJECT"
+ado_bug_type   = "Bug"        # Basic template: "Issue"; Agile/Scrum: "Bug"
+ado_story_type = "User Story" # Basic template: "Task"; Scrum: "Product Backlog Item"
+ado_sre_tag    = "sre-agent"
+
+# GitHub
+github_owner = "YOUR_GITHUB_ORG_OR_USER"
+github_repo  = "YOUR_REPO_NAME"
+
+# Coding agent
+coding_agent_url   = "https://YOUR_AGENT_ENDPOINT/v1"
+coding_agent_model = "gpt-4o"
+
+# Sensitive values — pass via TF_VAR_* environment variables, never commit here:
+# TF_VAR_ado_pat           = "..."
+# TF_VAR_github_token      = "..."
+# TF_VAR_coding_agent_key  = "..."
