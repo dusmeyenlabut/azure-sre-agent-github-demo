@@ -29,3 +29,6 @@ jobs:
 
       - name: Lint apps/loadgen
         run: ruff check apps/loadgen
+
+      - name: Lint apps/sre-function
+        run: ruff check apps/sre-function

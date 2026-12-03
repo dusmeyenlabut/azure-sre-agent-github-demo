@@ -15,6 +15,7 @@ build/
 .env
 *.env
 !scripts/sample.env
+local.settings.json
 
 # OS
 .DS_Store

@@ -11,7 +11,7 @@ param (
     [string]$Subscription,
 
     [Parameter(Mandatory=$false)]
-    [string]$Location = "eastus2",
+    [string]$Location = "swedencentral",
 
     [switch]$SkipBootstrap,
     [switch]$Destroy,

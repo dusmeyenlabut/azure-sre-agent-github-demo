@@ -1,0 +1,12 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "ADO_ORG": "https://dev.azure.com/YOUR_ORG",
+    "ADO_PAT": "YOUR_PAT_HERE",
+    "ADO_PROJECT": "YOUR_PROJECT_NAME",
+    "ADO_STORY_TYPE": "User Story",
+    "ADO_SRE_TAG": "sre-agent"
+  }
+}
