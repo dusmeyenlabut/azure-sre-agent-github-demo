@@ -49,7 +49,7 @@ Write-Host "  App name     : $AppName"
 # Create (or reuse) app registration
 # ---------------------------------------------------------------------------
 Write-Host "`nChecking for existing app registration '$AppName'..." -ForegroundColor Cyan
-$existingApps = az ad app list --display-name $AppName | ConvertFrom-Json
+$existingApps = @(az ad app list --display-name $AppName | ConvertFrom-Json)
 
 if ($existingApps.Count -gt 0) {
     $clientId = $existingApps[0].appId

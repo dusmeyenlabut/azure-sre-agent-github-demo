@@ -39,7 +39,7 @@ Write-Host "  Tag            : $Tag"                   -ForegroundColor White
 
 $env:PYTHONIOENCODING = 'utf-8'
 $env:PYTHONUTF8      = '1'
-chcp 65001 | Out-Null
+if ($IsWindows) { chcp 65001 | Out-Null }
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding          = [System.Text.Encoding]::UTF8
 
