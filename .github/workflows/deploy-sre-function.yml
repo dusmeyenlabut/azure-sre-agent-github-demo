@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "apps/sre-function/**"
+      - "apps/sre-agent/**"
       - "infra/modules/sre-function/**"
       - "infra/ci.auto.tfvars"
       - ".github/workflows/deploy-sre-function.yml"
@@ -20,9 +21,8 @@ env:
   ARM_TENANT_ID:       ${{ secrets.AZURE_TENANT_ID }}
   ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
   ARM_USE_OIDC:        "true"
-  TF_VAR_ado_pat:          ${{ secrets.TF_VAR_ADO_PAT }}
-  TF_VAR_github_token:     ${{ secrets.TF_VAR_GITHUB_TOKEN }}
-  TF_VAR_coding_agent_key: ${{ secrets.TF_VAR_CODING_AGENT_KEY }}
+  TF_VAR_ado_pat:      ${{ secrets.TF_VAR_ADO_PAT }}
+  TF_VAR_github_token: ${{ secrets.TF_VAR_GITHUB_TOKEN }}
   IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/sre-webhook
 
 jobs:

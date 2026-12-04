@@ -10,28 +10,10 @@ variable "resource_token" {
   type = string
 }
 
-# ADO
-variable "ado_org" {
-  type = string
-}
-
-variable "ado_project" {
-  type = string
-}
-
-variable "ado_pat" {
-  type      = string
-  sensitive = true
-}
-
+# ADO (filtering only — no API calls from the relay)
 variable "ado_bug_type" {
   type    = string
-  default = "Bug"
-}
-
-variable "ado_story_type" {
-  type    = string
-  default = "User Story"
+  default = "Issue"
 }
 
 variable "ado_sre_tag" {
@@ -51,19 +33,4 @@ variable "github_repo" {
 variable "github_token" {
   type      = string
   sensitive = true
-}
-
-# Coding agent
-variable "coding_agent_url" {
-  type = string
-}
-
-variable "coding_agent_key" {
-  type      = string
-  sensitive = true
-}
-
-variable "coding_agent_model" {
-  type    = string
-  default = "gpt-4o"
 }

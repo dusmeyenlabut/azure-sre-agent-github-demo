@@ -14,6 +14,3 @@ ado_sre_tag    = "sre-agent"
 
 github_owner = "dusmeyenlabut"
 github_repo  = "azure-sre-agent-github-demo"
-
-coding_agent_url   = "https://adesso-ai-hub.3asabc.de/v1"
-coding_agent_model = "claude-haiku-5-5"

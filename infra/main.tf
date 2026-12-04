@@ -132,20 +132,12 @@ module "sre_function" {
   location            = var.location
   resource_token      = local.resource_token
 
-  ado_org        = var.ado_org
-  ado_project    = var.ado_project
-  ado_pat        = var.ado_pat
-  ado_bug_type   = var.ado_bug_type
-  ado_story_type = var.ado_story_type
-  ado_sre_tag    = var.ado_sre_tag
+  ado_bug_type = var.ado_bug_type
+  ado_sre_tag  = var.ado_sre_tag
 
   github_owner = var.github_owner
   github_repo  = var.github_repo
   github_token = var.github_token
-
-  coding_agent_url   = var.coding_agent_url
-  coding_agent_key   = var.coding_agent_key
-  coding_agent_model = var.coding_agent_model
 }
 
 # Apps Module (Backend API Container App)

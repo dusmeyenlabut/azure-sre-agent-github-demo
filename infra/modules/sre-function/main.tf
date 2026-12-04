@@ -32,18 +32,8 @@ resource "azurerm_container_app" "sre_webhook" {
   revision_mode                = "Single"
 
   secret {
-    name  = "ado-pat"
-    value = var.ado_pat
-  }
-
-  secret {
     name  = "github-token"
     value = var.github_token
-  }
-
-  secret {
-    name  = "coding-agent-key"
-    value = var.coding_agent_key
   }
 
   secret {
@@ -68,24 +58,8 @@ resource "azurerm_container_app" "sre_webhook" {
       memory = "0.5Gi"
 
       env {
-        name  = "ADO_ORG"
-        value = var.ado_org
-      }
-      env {
-        name        = "ADO_PAT"
-        secret_name = "ado-pat"
-      }
-      env {
-        name  = "ADO_PROJECT"
-        value = var.ado_project
-      }
-      env {
         name  = "ADO_BUG_TYPE"
         value = var.ado_bug_type
-      }
-      env {
-        name  = "ADO_STORY_TYPE"
-        value = var.ado_story_type
       }
       env {
         name  = "ADO_SRE_TAG"
@@ -102,18 +76,6 @@ resource "azurerm_container_app" "sre_webhook" {
       env {
         name  = "GITHUB_REPO"
         value = var.github_repo
-      }
-      env {
-        name  = "CODING_AGENT_URL"
-        value = var.coding_agent_url
-      }
-      env {
-        name        = "CODING_AGENT_KEY"
-        secret_name = "coding-agent-key"
-      }
-      env {
-        name  = "CODING_AGENT_MODEL"
-        value = var.coding_agent_model
       }
       env {
         name        = "WEBHOOK_SECRET"
