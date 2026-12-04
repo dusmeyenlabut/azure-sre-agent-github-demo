@@ -247,7 +247,7 @@ async def sre_webhook(request: Request, code: str = Query(default="")):
     try:
         source, blob_sha = gh_get_file(file_path)
         patched          = call_coding_agent(title, description, file_path, source)
-        branch           = f"fix/sre-{wi_id}"
+        branch           = f"fix/sre-{wi_id}-{task_id}"
         pr_url           = gh_create_pr(branch, file_path, patched, blob_sha, title, task_id)
         add_task_comment(task_id, f"Fix PR opened: {pr_url}")
         logging.info("PR opened: %s", pr_url)
