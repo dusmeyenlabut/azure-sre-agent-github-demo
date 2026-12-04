@@ -47,6 +47,32 @@ def _api(path: str) -> str:
     return f"{_ADO_ORG}/{_ADO_PROJECT}/_apis/{path}"
 
 
+def task_already_exists(bug_id: int) -> bool:
+    """Return True if a Task tagged 'sre-autofix' is already linked to this Bug."""
+    r = requests.get(
+        _api(f"wit/workitems/{bug_id}?$expand=relations&api-version=7.1"),
+        headers=_ado_headers(),
+        timeout=10,
+    )
+    if not r.ok:
+        return False
+    for rel in r.json().get("relations", []):
+        rel_url = rel.get("url", "")
+        if not rel_url:
+            continue
+        try:
+            wi_id = int(rel_url.rstrip("/").split("/")[-1])
+            wi = requests.get(
+                _api(f"wit/workitems/{wi_id}?fields=System.Tags&api-version=7.1"),
+                headers=_ado_headers(), timeout=10,
+            ).json()
+            if "sre-autofix" in wi.get("fields", {}).get("System.Tags", ""):
+                return True
+        except Exception:
+            pass
+    return False
+
+
 def create_task(bug_id: int, bug_title: str, bug_description: str) -> dict:
     task_title = "Fix: " + (
         bug_title.split("] ", 1)[-1] if bug_title.startswith("[INC-") else bug_title
@@ -230,6 +256,10 @@ async def sre_webhook(request: Request, code: str = Query(default="")):
     description = fields.get("System.Description", "")
 
     logging.info("SRE webhook: %s #%s — %s", _BUG_TYPE, wi_id, title)
+
+    if task_already_exists(wi_id):
+        logging.info("Task already exists for %s #%s — skipping duplicate", _BUG_TYPE, wi_id)
+        return {"skipped": True, "reason": "task already exists for this issue"}
 
     task    = create_task(wi_id, title, description)
     task_id = task["id"]
