@@ -1,7 +1,6 @@
 locals {
   ca_name  = "ca-sre-webhook-${var.resource_token}"
   cae_name = "cae-sre-${var.resource_token}"
-  log_name = "log-sre-fn-${var.resource_token}"
   image    = "ghcr.io/${var.github_owner}/sre-webhook:latest"
 }
 
@@ -10,19 +9,10 @@ resource "random_password" "webhook_secret" {
   special = false
 }
 
-resource "azurerm_log_analytics_workspace" "fn" {
-  name                = local.log_name
+resource "azurerm_container_app_environment" "fn" {
+  name                = local.cae_name
   resource_group_name = var.resource_group_name
   location            = var.location
-  sku                 = "PerGB2018"
-  retention_in_days   = 30
-}
-
-resource "azurerm_container_app_environment" "fn" {
-  name                       = local.cae_name
-  resource_group_name        = var.resource_group_name
-  location                   = var.location
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.fn.id
 }
 
 resource "azurerm_container_app" "sre_webhook" {
