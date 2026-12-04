@@ -35,13 +35,15 @@ class CreateOrderRequest(BaseModel):
 
 def build_line_item_summary(item: dict) -> dict:
     """Compute per-item totals and effective unit cost for invoice reconciliation."""
-    total = item["unit_price"] * item["quantity"]
-    unit_cost = total / item["quantity"] if item["quantity"] != 0 else 0.0
+    unit_price = float(item.get("unit_price") or 0.0)
+    quantity = int(item.get("quantity") or 0)
+    total = unit_price * quantity
+    unit_cost = total / quantity if quantity != 0 else 0.0
     return {
-        "sku": item["sku"],
-        "name": item["name"],
-        "unit_price": item["unit_price"],
-        "quantity": item["quantity"],
+        "sku": item.get("sku"),
+        "name": item.get("name"),
+        "unit_price": unit_price,
+        "quantity": quantity,
         "line_total": round(total, 2),
         "unit_cost": round(unit_cost, 2),
     }
@@ -51,7 +53,17 @@ def build_line_item_summary(item: dict) -> dict:
 
 @router.get("")
 async def list_orders():
-    orders = await order_store.list_all()
+    try:
+        orders = await order_store.list_all()
+    except Exception as exc:
+        log_exception(
+            logger,
+            "Failed to list orders",
+            exc,
+            operation="list_orders",
+        )
+        raise HTTPException(status_code=500, detail="Failed to list orders")
+    orders = orders or []
     return {"orders": orders, "count": len(orders)}
 
 
@@ -100,7 +112,7 @@ async def process_order(order_id: str):
 
     start = time.monotonic()
     try:
-        invoice_lines = [build_line_item_summary(item) for item in order.get("lineItems", [])]
+        invoice_lines = [build_line_item_summary(item) for item in (order.get("lineItems") or [])]
         order_total = round(sum(line["line_total"] for line in invoice_lines), 2)
         order["status"] = "processed"
         order["invoice"] = {"lines": invoice_lines, "total": order_total}
@@ -119,7 +131,7 @@ async def process_order(order_id: str):
             exc,
             operation="process_order",
             order_id=order_id,
-            line_item_count=len(order.get("lineItems", [])),
+            line_item_count=len(order.get("lineItems") or []),
             customer_id=order.get("customerId"),
         )
         raise
