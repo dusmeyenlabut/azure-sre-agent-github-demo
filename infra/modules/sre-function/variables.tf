@@ -10,14 +10,6 @@ variable "resource_token" {
   type = string
 }
 
-variable "key_vault_id" {
-  type = string
-}
-
-variable "app_insights_connection_string" {
-  type = string
-}
-
 # ADO
 variable "ado_org" {
   type = string

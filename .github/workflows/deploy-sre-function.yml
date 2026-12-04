@@ -13,6 +13,7 @@ on:
 permissions:
   id-token: write
   contents: read
+  packages: write
 
 env:
   ARM_CLIENT_ID:       ${{ secrets.AZURE_CLIENT_ID }}
@@ -22,6 +23,7 @@ env:
   TF_VAR_ado_pat:          ${{ secrets.TF_VAR_ADO_PAT }}
   TF_VAR_github_token:     ${{ secrets.TF_VAR_GITHUB_TOKEN }}
   TF_VAR_coding_agent_key: ${{ secrets.TF_VAR_CODING_AGENT_KEY }}
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/sre-webhook
 
 jobs:
   deploy:
@@ -39,6 +41,18 @@ jobs:
           tenant-id:       ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
+
+      - name: Build & Push Docker Image
+        run: |
+          docker build \
+            -t "$IMAGE_NAME:${{ github.sha }}" \
+            -t "$IMAGE_NAME:latest" \
+            apps/sre-function
+          docker push "$IMAGE_NAME:${{ github.sha }}"
+          docker push "$IMAGE_NAME:latest"
+
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
@@ -55,26 +69,25 @@ jobs:
         working-directory: infra
         run: |
           terraform apply -auto-approve \
-            -target=module.security \
-            -target=module.monitor \
+            -target=azurerm_resource_group.main \
             -target=module.sre_function
 
       - name: Read Terraform Outputs
         id: tf
         working-directory: infra
         run: |
-          echo "rg=$(terraform output -raw resource_group_name)"   >> "$GITHUB_OUTPUT"
-          echo "fn=$(terraform output -raw sre_function_app_name)" >> "$GITHUB_OUTPUT"
+          echo "rg=$(terraform output -raw resource_group_name)"             >> "$GITHUB_OUTPUT"
+          echo "ca=$(terraform output -raw sre_function_container_app_name)" >> "$GITHUB_OUTPUT"
+          echo "url=$(terraform output -raw sre_function_webhook_url)"       >> "$GITHUB_OUTPUT"
 
-      - name: Deploy Function Code
+      - name: Update Container App Image
         run: |
-          cd apps/sre-function
-          zip -r ../../sre-function.zip . \
-            --exclude ".venv/*" \
-            --exclude "__pycache__/*" \
-            --exclude "local.settings.json"
-          az functionapp deployment source config-zip \
-            --resource-group "${{ steps.tf.outputs.rg }}" \
-            --name           "${{ steps.tf.outputs.fn }}" \
-            --src            ../../sre-function.zip \
-            --build-remote   true
+          az containerapp update \
+            --name            "${{ steps.tf.outputs.ca }}" \
+            --resource-group  "${{ steps.tf.outputs.rg }}" \
+            --image           "$IMAGE_NAME:${{ github.sha }}"
+
+      - name: Print Webhook URL
+        run: |
+          echo "Webhook base URL: ${{ steps.tf.outputs.url }}"
+          echo "To get full URL with secret: cd infra && terraform output sre_function_webhook_secret"

@@ -123,16 +123,14 @@ module "sre_agent" {
   depends_on = [module.monitor]
 }
 
-# SRE Function Module (SRE Webhook + coding agent integration)
+# SRE Function Module (SRE Webhook as Container App)
 module "sre_function" {
   count  = var.enable_sre_function ? 1 : 0
   source = "./modules/sre-function"
 
-  resource_group_name            = azurerm_resource_group.main.name
-  location                       = var.location
-  resource_token                 = local.resource_token
-  key_vault_id                   = module.security.key_vault_id
-  app_insights_connection_string = module.monitor.application_insights_connection_string
+  resource_group_name = azurerm_resource_group.main.name
+  location            = var.location
+  resource_token      = local.resource_token
 
   ado_org        = var.ado_org
   ado_project    = var.ado_project
@@ -148,8 +146,6 @@ module "sre_function" {
   coding_agent_url   = var.coding_agent_url
   coding_agent_key   = var.coding_agent_key
   coding_agent_model = var.coding_agent_model
-
-  depends_on = [module.security, module.monitor]
 }
 
 # Apps Module (Backend API Container App)

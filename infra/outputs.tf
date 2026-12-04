@@ -83,12 +83,18 @@ output "sre_agent_identity_id" {
   value       = var.enable_sre_agent ? module.sre_agent[0].identity_id : ""
 }
 
-output "sre_function_app_name" {
-  description = "Name of the SRE webhook Function App (empty when enable_sre_function = false)"
-  value       = var.enable_sre_function ? module.sre_function[0].function_app_name : ""
+output "sre_function_container_app_name" {
+  description = "Name of the SRE webhook Container App (empty when enable_sre_function = false)"
+  value       = var.enable_sre_function ? module.sre_function[0].container_app_name : ""
 }
 
 output "sre_function_webhook_url" {
-  description = "Base webhook URL — append ?code=<function-key> for the full ADO Service Hook URL"
+  description = "Base webhook URL — append ?code=<secret> for the full ADO Service Hook URL"
   value       = var.enable_sre_function ? module.sre_function[0].webhook_url_base : ""
+}
+
+output "sre_function_webhook_secret" {
+  description = "Generated webhook secret for the Container App (sensitive)"
+  value       = var.enable_sre_function ? module.sre_function[0].webhook_secret : ""
+  sensitive   = true
 }
