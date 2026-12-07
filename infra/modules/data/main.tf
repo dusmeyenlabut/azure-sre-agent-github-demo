@@ -11,8 +11,9 @@ resource "azurerm_cosmosdb_account" "main" {
   name                = local.cosmos_account_name
   location            = var.location
   resource_group_name = var.resource_group_name
-  offer_type          = "Standard"
-  kind                = "GlobalDocumentDB"
+  offer_type        = "Standard"
+  kind              = "GlobalDocumentDB"
+  free_tier_enabled = true
 
   consistency_policy {
     consistency_level = "Session"
@@ -21,10 +22,6 @@ resource "azurerm_cosmosdb_account" "main" {
   geo_location {
     location          = var.location
     failover_priority = 0
-  }
-
-  capabilities {
-    name = "EnableServerless"
   }
 }
 
@@ -35,6 +32,7 @@ resource "azurerm_cosmosdb_sql_database" "main" {
   name                = "ordersdb"
   resource_group_name = var.resource_group_name
   account_name        = azurerm_cosmosdb_account.main.name
+  throughput          = 400
 }
 
 # Orders container — partition key is customerId for efficient per-customer queries
