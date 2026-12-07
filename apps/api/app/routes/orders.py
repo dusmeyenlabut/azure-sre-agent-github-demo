@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.logger import log_exception
 from app.stores.order_store import OrderStore
@@ -26,8 +26,12 @@ class LineItem(BaseModel):
 
 
 class CreateOrderRequest(BaseModel):
-    customer_id: str
-    line_items: list[LineItem]
+    # Accept both the camelCase wire format used by the API's responses and
+    # stored documents (customerId / lineItems) and the snake_case field names.
+    model_config = ConfigDict(populate_by_name=True)
+
+    customer_id: str = Field(alias="customerId")
+    line_items: list[LineItem] = Field(alias="lineItems")
     notes: Optional[str] = None
 
 
