@@ -23,11 +23,6 @@ output "managed_identity_principal_id" {
   value       = module.security.managed_identity_principal_id
 }
 
-output "container_registry_name" {
-  description = "Name of the Azure Container Registry"
-  value       = module.platform.container_registry_name
-}
-
 output "container_app_environment_name" {
   description = "Name of the Container App Environment"
   value       = module.platform.container_app_environment_name

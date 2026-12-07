@@ -33,9 +33,15 @@ variable "app_insights_name" {
   type        = string
 }
 
-variable "container_registry_name" {
-  description = "Name of the Azure Container Registry"
+variable "dockerhub_username" {
+  description = "Docker Hub username for pulling images"
   type        = string
+}
+
+variable "dockerhub_token" {
+  description = "Docker Hub access token"
+  type        = string
+  sensitive   = true
 }
 
 variable "container_app_environment_id" {

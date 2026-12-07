@@ -1,7 +1,6 @@
 locals {
   backend_container_app_name = "ca-api-${var.project_name}-${var.resource_token}"
   load_generator_job_name    = "job-loadgen-${var.project_name}-${var.resource_token}"
-  registry_server            = "${var.container_registry_name}.azurecr.io"
 }
 
 data "azurerm_user_assigned_identity" "main" {
@@ -12,18 +11,6 @@ data "azurerm_user_assigned_identity" "main" {
 data "azurerm_application_insights" "main" {
   name                = var.app_insights_name
   resource_group_name = var.resource_group_name
-}
-
-data "azurerm_container_registry" "main" {
-  name                = var.container_registry_name
-  resource_group_name = var.resource_group_name
-}
-
-# Grant AcrPull role to managed identity
-resource "azurerm_role_assignment" "acr_pull" {
-  scope                = data.azurerm_container_registry.main.id
-  role_definition_name = "AcrPull"
-  principal_id         = data.azurerm_user_assigned_identity.main.principal_id
 }
 
 # ──────────────────────────────────────────────
@@ -40,9 +27,15 @@ resource "azurerm_container_app" "backend" {
     identity_ids = [var.managed_identity_id]
   }
 
+  secret {
+    name  = "dockerhub-token"
+    value = var.dockerhub_token
+  }
+
   registry {
-    server   = local.registry_server
-    identity = var.managed_identity_id
+    server               = "docker.io"
+    username             = var.dockerhub_username
+    password_secret_name = "dockerhub-token"
   }
 
   ingress {
@@ -61,7 +54,7 @@ resource "azurerm_container_app" "backend" {
 
     container {
       name   = "backend-api"
-      image  = var.container_app_api_image
+      image  = "${var.dockerhub_username}/sre-api:latest"
       cpu    = 0.5
       memory = "1Gi"
 
@@ -108,8 +101,6 @@ resource "azurerm_container_app" "backend" {
     }
   }
 
-  depends_on = [azurerm_role_assignment.acr_pull]
-
   lifecycle {
     ignore_changes = [template[0].container[0].image]
   }
@@ -117,10 +108,6 @@ resource "azurerm_container_app" "backend" {
 
 # ──────────────────────────────────────────────
 # Synthetic Load Generator — Container Apps Job
-#
-# Runs on a cron schedule to produce a steady mix of healthy traffic
-# and the seeded ZeroDivisionError, ensuring App Insights always has
-# fresh telemetry for the Azure SRE Agent to investigate.
 # ──────────────────────────────────────────────
 resource "azurerm_container_app_job" "load_generator" {
   name                         = local.load_generator_job_name
@@ -128,7 +115,6 @@ resource "azurerm_container_app_job" "load_generator" {
   resource_group_name          = var.resource_group_name
   location                     = var.location
 
-  # Run every 5 minutes
   schedule_trigger_config {
     cron_expression          = "*/5 * * * *"
     parallelism              = 1
@@ -143,15 +129,21 @@ resource "azurerm_container_app_job" "load_generator" {
     identity_ids = [var.managed_identity_id]
   }
 
+  secret {
+    name  = "dockerhub-token"
+    value = var.dockerhub_token
+  }
+
   registry {
-    server   = local.registry_server
-    identity = var.managed_identity_id
+    server               = "docker.io"
+    username             = var.dockerhub_username
+    password_secret_name = "dockerhub-token"
   }
 
   template {
     container {
       name   = "load-generator"
-      image  = var.container_app_loadgen_image
+      image  = "${var.dockerhub_username}/sre-loadgen:latest"
       cpu    = 0.25
       memory = "0.5Gi"
 
@@ -170,7 +162,7 @@ resource "azurerm_container_app_job" "load_generator" {
     }
   }
 
-  depends_on = [azurerm_role_assignment.acr_pull, azurerm_container_app.backend]
+  depends_on = [azurerm_container_app.backend]
 
   lifecycle {
     ignore_changes = [template[0].container[0].image]

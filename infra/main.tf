@@ -151,7 +151,8 @@ module "apps" {
   resource_group_name          = azurerm_resource_group.main.name
   managed_identity_id          = module.security.managed_identity_id
   app_insights_name            = module.monitor.application_insights_name
-  container_registry_name      = module.platform.container_registry_name
+  dockerhub_username           = var.dockerhub_username
+  dockerhub_token              = var.dockerhub_token
   container_app_environment_id = module.platform.container_app_environment_id
   cosmosdb_endpoint            = module.data.cosmosdb_endpoint
 

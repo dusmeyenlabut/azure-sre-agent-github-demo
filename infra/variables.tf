@@ -195,3 +195,16 @@ variable "coding_agent_model" {
   type        = string
   default     = "gpt-4o"
 }
+
+variable "dockerhub_username" {
+  description = "Docker Hub username for container images"
+  type        = string
+  default     = ""
+}
+
+variable "dockerhub_token" {
+  description = "Docker Hub access token"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
