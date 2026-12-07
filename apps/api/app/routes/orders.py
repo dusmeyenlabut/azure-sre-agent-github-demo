@@ -1,14 +1,13 @@
 import logging
 import time
 import uuid
-from datetime import datetime, timezone
-from typing import Optional
-
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from datetime import UTC, datetime
 
 from app.logger import log_exception
 from app.stores.order_store import OrderStore
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/orders", tags=["orders"])
@@ -19,6 +18,10 @@ order_store = OrderStore()
 # ── Request models ─────────────────────────────────────────────────────────────
 
 class LineItem(BaseModel):
+    # Accept both camelCase (as used by the API's responses/stored orders, e.g.
+    # "unitPrice") and snake_case (e.g. "unit_price") input.
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     sku: str
     name: str
     unit_price: float
@@ -26,9 +29,13 @@ class LineItem(BaseModel):
 
 
 class CreateOrderRequest(BaseModel):
+    # Accept both camelCase ("customerId", "lineItems") and snake_case
+    # ("customer_id", "line_items") request bodies.
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     customer_id: str
     line_items: list[LineItem]
-    notes: Optional[str] = None
+    notes: str | None = None
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -64,7 +71,7 @@ async def create_order(req: CreateOrderRequest):
         "status": "pending",
         "lineItems": [item.model_dump() for item in req.line_items],
         "notes": req.notes,
-        "createdAt": datetime.now(timezone.utc).isoformat(),
+        "createdAt": datetime.now(UTC).isoformat(),
     }
     try:
         await order_store.write(order)
