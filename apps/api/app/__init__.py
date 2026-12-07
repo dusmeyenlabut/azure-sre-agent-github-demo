@@ -64,7 +64,7 @@ def create_app() -> FastAPI:
         try:
             body_bytes = await request.body()
             body_snippet = body_bytes[:2000].decode("utf-8", errors="replace")
-        except Exception:
+        except Exception:  # noqa: BLE001
             body_snippet = "<unreadable>"
 
         logger.warning(
@@ -87,7 +87,7 @@ def create_app() -> FastAPI:
         try:
             body_bytes = await request.body()
             body_snippet = body_bytes[:2000].decode("utf-8", errors="replace")
-        except Exception:
+        except Exception:  # noqa: BLE001
             body_snippet = "<unreadable>"
 
         safe_headers = {
