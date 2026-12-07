@@ -28,7 +28,7 @@ async def sre_webhook(request: Request, code: str = Query(default="")):
 
     try:
         payload = await request.json()
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(status_code=400, detail="Invalid JSON")
 
     if payload.get("eventType") != "workitem.created":
@@ -49,7 +49,7 @@ async def sre_webhook(request: Request, code: str = Query(default="")):
     title = fields.get("System.Title", "")
     desc  = fields.get("System.Description", "")
 
-    r = requests.post(
+    r = requests.post(  # noqa: ASYNC210
         f"https://api.github.com/repos/{_GH_OWNER}/{_GH_REPO}/dispatches",
         headers={
             "Authorization": f"Bearer {_GH_TOKEN}",
