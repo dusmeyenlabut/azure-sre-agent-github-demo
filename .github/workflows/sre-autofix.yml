@@ -25,7 +25,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install requests
+        run: pip install requests ruff
 
       - name: Run SRE Agent
         env:
@@ -41,6 +41,9 @@ jobs:
           CODING_AGENT_KEY:   ${{ secrets.TF_VAR_CODING_AGENT_KEY }}
           CODING_AGENT_MODEL: "claude-haiku-5-5"
         run: python apps/sre-agent/agent.py
+
+      - name: Auto-fix lint issues
+        run: ruff check --fix --unsafe-fixes apps/ || true
 
       - name: Read agent output
         id: agent
