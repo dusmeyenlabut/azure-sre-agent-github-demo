@@ -1,6 +1,5 @@
-from fastapi import APIRouter
-
 from app.stores.customer_store import CustomerStore
+from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/customers", tags=["customers"])
 

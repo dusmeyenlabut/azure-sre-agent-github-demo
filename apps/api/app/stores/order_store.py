@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import os
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +38,7 @@ class OrderStore:
                 logger.exception("Failed to init OrderStore — falling back to in-memory store")
                 self._client = None
 
-    async def read(self, order_id: str) -> Optional[dict]:
+    async def read(self, order_id: str) -> dict | None:
         await self._ensure_container()
         if self._container:
             try:
