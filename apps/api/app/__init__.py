@@ -3,16 +3,19 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exception_handlers import (
+    http_exception_handler,
+    request_validation_exception_handler,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .logger import configure_logging
-from .routes.health import router as health_router
-from .routes.orders import router as orders_router
 from .routes.customers import router as customers_router
 from .routes.demo import router as demo_router
+from .routes.health import router as health_router
+from .routes.orders import router as orders_router
 
 __version__ = "1.0.0"
 

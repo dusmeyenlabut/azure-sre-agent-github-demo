@@ -1,14 +1,12 @@
 import logging
 import time
 import uuid
-from datetime import datetime, timezone
-from typing import Optional
-
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from datetime import UTC, datetime
 
 from app.logger import log_exception
 from app.stores.order_store import OrderStore
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/orders", tags=["orders"])
@@ -26,9 +24,13 @@ class LineItem(BaseModel):
 
 
 class CreateOrderRequest(BaseModel):
-    customer_id: str
-    line_items: list[LineItem]
-    notes: Optional[str] = None
+    # The API itself emits and stores orders with camelCase keys (customerId,
+    # lineItems), so accept those as aliases as well as the snake_case names.
+    model_config = ConfigDict(populate_by_name=True)
+
+    customer_id: str = Field(alias="customerId")
+    line_items: list[LineItem] = Field(alias="lineItems")
+    notes: str | None = None
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -64,7 +66,7 @@ async def create_order(req: CreateOrderRequest):
         "status": "pending",
         "lineItems": [item.model_dump() for item in req.line_items],
         "notes": req.notes,
-        "createdAt": datetime.now(timezone.utc).isoformat(),
+        "createdAt": datetime.now(UTC).isoformat(),
     }
     try:
         await order_store.write(order)
