@@ -159,8 +159,18 @@ if ($Action -eq "output") {
 # --- Generate tfvars (fresh install only) ---
 $tfvarsPath = Join-Path $infraDir "terraform.tfvars"
 $existingToken = if (Test-Path $tfvarsPath) {
-    (Get-Content $tfvarsPath | Select-String 'resource_token\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+    $m = Get-Content $tfvarsPath | Select-String 'resource_token\s*=\s*"([^"]+)"'
+    if ($m) { $m.Matches[0].Groups[1].Value } else { $null }
 } else { $null }
+
+# Also check ci.auto.tfvars if not found in terraform.tfvars
+if (-not $existingToken) {
+    $ciTfvarsPath = Join-Path $infraDir "ci.auto.tfvars"
+    if (Test-Path $ciTfvarsPath) {
+        $m = Get-Content $ciTfvarsPath | Select-String 'resource_token\s*=\s*"([^"]+)"'
+        if ($m) { $existingToken = $m.Matches[0].Groups[1].Value }
+    }
+}
 
 if (-not $existingToken) {
     New-TerraformVarsFile `
