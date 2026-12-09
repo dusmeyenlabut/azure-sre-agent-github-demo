@@ -205,13 +205,36 @@ $cosmosEndpoint     = $tfOutputs.cosmosdb_endpoint.value
 $appInsightsName    = $tfOutputs.application_insights_name.value
 $sreAgentPortalUrl  = $tfOutputs.sre_agent_portal_url.value
 
+$sreWebhookAppName  = $tfOutputs.sre_function_container_app_name.value
+
 Write-Host "  Resource Group   : $resourceGroupName"  -ForegroundColor Cyan
 Write-Host "  API App          : $backendAppName"      -ForegroundColor Cyan
+Write-Host "  SRE Webhook      : $sreWebhookAppName"   -ForegroundColor Cyan
 Write-Host "  Load Gen Job     : $loadgenJobName"      -ForegroundColor Cyan
 Write-Host "  App Insights     : $appInsightsName"     -ForegroundColor Cyan
 Write-Host "  Cosmos DB        : $cosmosEndpoint"      -ForegroundColor Cyan
 if ($sreAgentPortalUrl) {
     Write-Host "  SRE Agent        : $sreAgentPortalUrl" -ForegroundColor Cyan
+}
+
+# Persist infra values as GitHub Actions variables for CI workflows
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    $ciTfvarsPath = Join-Path $PSScriptRoot "infra/ci.auto.tfvars"
+    $ciContent    = Get-Content $ciTfvarsPath -ErrorAction SilentlyContinue
+    $ghRepo = ""
+    if ($ciContent) {
+        $ownerMatch = $ciContent | Select-String 'github_owner\s*=\s*"([^"]+)"'
+        $repoMatch  = $ciContent | Select-String 'github_repo\s*=\s*"([^"]+)"'
+        if ($ownerMatch -and $repoMatch) {
+            $ghRepo = "$($ownerMatch.Matches[0].Groups[1].Value)/$($repoMatch.Matches[0].Groups[1].Value)"
+        }
+    }
+    if ($ghRepo) {
+        Write-Host "`n  Setting GitHub Actions variables for CI..." -ForegroundColor Gray
+        gh variable set AZURE_RESOURCE_GROUP   --body $resourceGroupName  --repo $ghRepo 2>$null
+        gh variable set SRE_WEBHOOK_APP_NAME   --body $sreWebhookAppName  --repo $ghRepo 2>$null
+        Write-Host "  [OK] AZURE_RESOURCE_GROUP, SRE_WEBHOOK_APP_NAME set." -ForegroundColor Green
+    }
 }
 
 # --------------------------------------------------------------------------

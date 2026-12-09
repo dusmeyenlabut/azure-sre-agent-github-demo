@@ -56,41 +56,9 @@ jobs:
           docker push "$IMAGE_NAME:${{ github.sha }}"
           docker push "$IMAGE_NAME:latest"
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: "~1.9"
-          terraform_wrapper: false
-
-      - name: Terraform Init
-        working-directory: infra
-        run: |
-          terraform init \
-            -backend-config="storage_account_name=${{ secrets.TF_STATE_STORAGE_ACCOUNT }}"
-
-      - name: Terraform Apply
-        working-directory: infra
-        run: |
-          terraform apply -auto-approve \
-            -target=azurerm_resource_group.main \
-            -target=module.sre_function
-
-      - name: Read Terraform Outputs
-        id: tf
-        working-directory: infra
-        run: |
-          echo "rg=$(terraform output -raw resource_group_name)"             >> "$GITHUB_OUTPUT"
-          echo "ca=$(terraform output -raw sre_function_container_app_name)" >> "$GITHUB_OUTPUT"
-          echo "url=$(terraform output -raw sre_function_webhook_url)"       >> "$GITHUB_OUTPUT"
-
       - name: Update Container App Image
         run: |
           az containerapp update \
-            --name            "${{ steps.tf.outputs.ca }}" \
-            --resource-group  "${{ steps.tf.outputs.rg }}" \
+            --name            "${{ vars.SRE_WEBHOOK_APP_NAME }}" \
+            --resource-group  "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --image           "$IMAGE_NAME:${{ github.sha }}"
-
-      - name: Print Webhook URL
-        run: |
-          echo "Webhook base URL: ${{ steps.tf.outputs.url }}"
-          echo "To get full URL with secret: cd infra && terraform output sre_function_webhook_secret"
