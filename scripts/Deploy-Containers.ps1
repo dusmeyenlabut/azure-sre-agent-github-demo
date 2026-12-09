@@ -54,8 +54,9 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 
 # Login to Docker Hub
 Write-Host "`nLogging in to Docker Hub..." -ForegroundColor Yellow
-$DockerHubToken | docker login --username $DockerHubUsername --password-stdin
+docker login --username $DockerHubUsername --password $DockerHubToken 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Docker Hub login failed" }
+Write-Host "  [OK] Docker Hub login successful" -ForegroundColor Green
 
 $repoRoot = (Resolve-Path "$PSScriptRoot\..").Path
 
