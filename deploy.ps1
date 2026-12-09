@@ -120,45 +120,50 @@ if ($Destroy -or $SkipBootstrap) {
 }
 
 # --------------------------------------------------------------------------
-# Read Docker Hub credentials from tfvars
-# --------------------------------------------------------------------------
-$infraDir = Join-Path $PSScriptRoot "infra"
-$dockerHubUsername = ""
-$dockerHubToken    = ""
-
-$ciTfvars = Get-Content (Join-Path $infraDir "ci.auto.tfvars") -ErrorAction SilentlyContinue
-if ($ciTfvars) {
-    $m = $ciTfvars | Select-String 'dockerhub_username\s*=\s*"([^"]+)"'
-    if ($m) { $dockerHubUsername = $m.Matches[0].Groups[1].Value }
-}
-$tfvars = Get-Content (Join-Path $infraDir "terraform.tfvars") -ErrorAction SilentlyContinue
-if ($tfvars) {
-    $m = $tfvars | Select-String 'dockerhub_token\s*=\s*"([^"]+)"'
-    if ($m) { $dockerHubToken = $m.Matches[0].Groups[1].Value }
-}
-
-if (-not $dockerHubUsername -or -not $dockerHubToken) {
-    Write-Host "ERROR: dockerhub_username (ci.auto.tfvars) and dockerhub_token (terraform.tfvars) must both be set." -ForegroundColor Red
-    exit 1
-}
-
-# --------------------------------------------------------------------------
-# PHASE 1: Build & Push Container Images (must happen before Terraform)
+# PHASE 1: Build & Push Container Images (GitHub Actions)
 # --------------------------------------------------------------------------
 if (-not $Destroy) {
-    Write-Host "`n=== PHASE 1: Container Images ===" -ForegroundColor Magenta
+    Write-Host "`n=== PHASE 1: Container Images (GitHub Actions) ===" -ForegroundColor Magenta
 
-    & "$scriptsDir\Deploy-Containers.ps1" `
-        -DockerHubUsername    $dockerHubUsername `
-        -DockerHubToken       $dockerHubToken `
-        -ResourceGroupName    "placeholder" `
-        -BackendAppName       "placeholder" `
-        -LoadGenJobName       "placeholder" `
-        -SkipContainerUpdate
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+        Write-Host "  [WARN] gh CLI not found. Skipping image build trigger." -ForegroundColor Yellow
+        Write-Host "  Run 'gh workflow run build-images.yml' manually before Terraform if images are missing." -ForegroundColor Yellow
+    } else {
+        $ghRepo = ""
+        $ciTfvarsPath = Join-Path $PSScriptRoot "infra/ci.auto.tfvars"
+        $ciContent = Get-Content $ciTfvarsPath -ErrorAction SilentlyContinue
+        if ($ciContent) {
+            $ownerMatch = $ciContent | Select-String 'github_owner\s*=\s*"([^"]+)"'
+            $repoMatch  = $ciContent | Select-String 'github_repo\s*=\s*"([^"]+)"'
+            if ($ownerMatch -and $repoMatch) {
+                $ghRepo = "$($ownerMatch.Matches[0].Groups[1].Value)/$($repoMatch.Matches[0].Groups[1].Value)"
+            }
+        }
 
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Container image build/push failed" -ForegroundColor Red
-        exit 1
+        if (-not $ghRepo) {
+            Write-Host "  [WARN] Could not read github_owner/github_repo from ci.auto.tfvars. Skipping image build trigger." -ForegroundColor Yellow
+        } else {
+            Write-Host "  Triggering build-images workflow on $ghRepo..." -ForegroundColor Cyan
+            gh workflow run build-images.yml --repo $ghRepo
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "  [WARN] Could not trigger workflow. Images may already exist." -ForegroundColor Yellow
+            } else {
+                Write-Host "  Waiting for workflow to start..." -ForegroundColor Gray
+                Start-Sleep -Seconds 8
+                $runId = gh run list --workflow=build-images.yml --repo $ghRepo --limit 1 --json databaseId -q '.[0].databaseId' 2>$null
+                if ($runId) {
+                    Write-Host "  Watching run $runId (this may take a few minutes)..." -ForegroundColor Gray
+                    gh run watch $runId --repo $ghRepo --exit-status
+                    if ($LASTEXITCODE -ne 0) {
+                        Write-Host "Image build workflow failed. Check GitHub Actions for details." -ForegroundColor Red
+                        exit 1
+                    }
+                    Write-Host "  [OK] Images pushed to Docker Hub." -ForegroundColor Green
+                } else {
+                    Write-Host "  [WARN] Could not get run ID. Proceeding — images may already exist." -ForegroundColor Yellow
+                }
+            }
+        }
     }
 }
 
@@ -210,26 +215,9 @@ if ($sreAgentPortalUrl) {
 }
 
 # --------------------------------------------------------------------------
-# PHASE 3: Update Container App and Job with pushed images
+# PHASE 3: Seed Demo Data
 # --------------------------------------------------------------------------
-Write-Host "`n=== PHASE 3: Update Container Resources ===" -ForegroundColor Magenta
-
-& "$scriptsDir\Deploy-Containers.ps1" `
-    -DockerHubUsername $dockerHubUsername `
-    -DockerHubToken    $dockerHubToken `
-    -ResourceGroupName $resourceGroupName `
-    -BackendAppName    $backendAppName `
-    -LoadGenJobName    $loadgenJobName
-
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Container deployment failed" -ForegroundColor Red
-    exit 1
-}
-
-# --------------------------------------------------------------------------
-# PHASE 4: Seed Demo Data
-# --------------------------------------------------------------------------
-Write-Host "`n=== PHASE 4: Seed Demo Data ===" -ForegroundColor Magenta
+Write-Host "`n=== PHASE 3: Seed Demo Data ===" -ForegroundColor Magenta
 Write-Host "  Waiting 30s for the API to become healthy..." -ForegroundColor Gray
 Start-Sleep -Seconds 30
 
@@ -261,7 +249,7 @@ if ($apiReady) {
 # PHASE 4: GitHub OIDC Setup (optional)
 # --------------------------------------------------------------------------
 if ($SetupGitHub) {
-    Write-Host "`n=== PHASE 5: GitHub OIDC Setup ===" -ForegroundColor Magenta
+    Write-Host "`n=== PHASE 4: GitHub OIDC Setup ===" -ForegroundColor Magenta
     & "$scriptsDir\New-GitHubOidc.ps1"
     if ($LASTEXITCODE -ne 0) {
         Write-Host "GitHub OIDC setup failed" -ForegroundColor Red
@@ -280,23 +268,12 @@ Write-Host "  API       : $backendUrl"        -ForegroundColor Cyan
 Write-Host "  API Docs  : $backendUrl/docs"   -ForegroundColor Cyan
 Write-Host "  Health    : $backendUrl/health" -ForegroundColor Cyan
 Write-Host ""
-if ($sreAgentPortalUrl) {
-    Write-Host "SRE Agent:" -ForegroundColor Magenta
-    Write-Host "  $sreAgentPortalUrl" -ForegroundColor Magenta
-    Write-Host ""
-    Write-Host "NEXT: Open the SRE Agent portal link above and configure:" -ForegroundColor Yellow
-    Write-Host "  1. Workflow trigger (Application Insights alert or manual)" -ForegroundColor White
-    Write-Host "  2. Bug destination: Azure DevOps org / project / area path" -ForegroundColor White
-    Write-Host "  3. Fix destination: GitHub repo for Copilot coding agent PR" -ForegroundColor White
-    Write-Host ""
-}
 Write-Host "SRE Demo steps:" -ForegroundColor Yellow
-Write-Host "  1. Inject a bug:   .\\tools\\Invoke-ChaosBug.ps1 -ResourceGroupName $resourceGroupName -BackendAppName $backendAppName" -ForegroundColor White
+Write-Host "  1. Inject a bug:   .\tools\Invoke-ChaosBug.ps1 -ResourceGroupName $resourceGroupName -BackendAppName $backendAppName" -ForegroundColor White
 Write-Host "  2. Generate load:  Invoke-RestMethod '$backendUrl/api/demo/simulate-load' -Method POST" -ForegroundColor White
 Write-Host "  3. Watch errors appear in Application Insights '$appInsightsName'" -ForegroundColor White
 Write-Host "  4. SRE Agent investigates and files an ADO bug automatically" -ForegroundColor White
 Write-Host "  5. GitHub Actions opens a fix PR - review and merge" -ForegroundColor White
-Write-Host "  6. Revert bug:     .\\tools\\Invoke-ChaosBug.ps1 -Revert -ResourceGroupName $resourceGroupName -BackendAppName $backendAppName" -ForegroundColor White
 Write-Host ""
 Write-Host "To seed demo data manually:" -ForegroundColor Yellow
 Write-Host "  Invoke-RestMethod '$backendUrl/api/demo/seed' -Method POST" -ForegroundColor White
