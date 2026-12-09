@@ -1,17 +1,19 @@
-# Build and push SRE demo container images to ACR, then update the Container App and Job.
-# Uses 'az acr build' (server-side build — no local Docker required).
+# Build and push SRE demo container images to Docker Hub, then update the Container App and Job.
 #
 # Images:
 #   sre-api     - Python FastAPI Order Management API  (apps/api/)
 #   sre-loadgen - Synthetic load generator             (apps/loadgen/)
 #
 # Usage:
-#   .\Deploy-Containers.ps1 -ContainerRegistryName <acr> -ResourceGroupName <rg> `
-#       -BackendAppName <ca-name> -LoadGenJobName <job-name>
+#   .\Deploy-Containers.ps1 -DockerHubUsername <user> -DockerHubToken <token> `
+#       -ResourceGroupName <rg> -BackendAppName <ca-name> -LoadGenJobName <job-name>
 
 param (
     [Parameter(Mandatory=$true)]
-    [string]$ContainerRegistryName,
+    [string]$DockerHubUsername,
+
+    [Parameter(Mandatory=$true)]
+    [string]$DockerHubToken,
 
     [Parameter(Mandatory=$true)]
     [string]$ResourceGroupName,
@@ -27,15 +29,18 @@ param (
     [string[]]$Images = @("sre-api", "sre-loadgen"),
 
     [Parameter(Mandatory=$false)]
-    [string]$Tag = "latest"
+    [string]$Tag = "latest",
+
+    [Parameter(Mandatory=$false)]
+    [switch]$SkipContainerUpdate
 )
 
 $ErrorActionPreference = "Stop"
 
 Write-Host "`n=== SRE Demo: Build & Push Container Images ===" -ForegroundColor Cyan
-Write-Host "  Registry       : $ContainerRegistryName" -ForegroundColor White
-Write-Host "  Resource Group : $ResourceGroupName"     -ForegroundColor White
-Write-Host "  Tag            : $Tag"                   -ForegroundColor White
+Write-Host "  Docker Hub     : $DockerHubUsername" -ForegroundColor White
+Write-Host "  Resource Group : $ResourceGroupName" -ForegroundColor White
+Write-Host "  Tag            : $Tag"               -ForegroundColor White
 
 $env:PYTHONIOENCODING = 'utf-8'
 $env:PYTHONUTF8      = '1'
@@ -43,19 +48,27 @@ if ($IsWindows) { chcp 65001 | Out-Null }
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding          = [System.Text.Encoding]::UTF8
 
-$repoRoot  = (Resolve-Path "$PSScriptRoot\..").Path
-$acrServer = "$ContainerRegistryName.azurecr.io"
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    throw "Docker CLI not found. Install Docker Desktop and retry."
+}
+
+# Login to Docker Hub
+Write-Host "`nLogging in to Docker Hub..." -ForegroundColor Yellow
+$DockerHubToken | docker login --username $DockerHubUsername --password-stdin
+if ($LASTEXITCODE -ne 0) { throw "Docker Hub login failed" }
+
+$repoRoot = (Resolve-Path "$PSScriptRoot\..").Path
 
 $imageConfigs = @{
     "sre-api" = @{
-        context    = (Join-Path $repoRoot "apps\api")
-        dockerfile = (Join-Path $repoRoot "apps\api\Dockerfile")
+        context    = (Join-Path $repoRoot "apps/api")
+        dockerfile = (Join-Path $repoRoot "apps/api/Dockerfile")
         type       = "containerapp"
         name       = $BackendAppName
     }
     "sre-loadgen" = @{
-        context    = (Join-Path $repoRoot "apps\loadgen")
-        dockerfile = (Join-Path $repoRoot "apps\loadgen\Dockerfile")
+        context    = (Join-Path $repoRoot "apps/loadgen")
+        dockerfile = (Join-Path $repoRoot "apps/loadgen/Dockerfile")
         type       = "job"
         name       = $LoadGenJobName
     }
@@ -66,53 +79,43 @@ $failed = @()
 # ── Step 1: Build & push images ──
 foreach ($imageName in $Images) {
     $config   = $imageConfigs[$imageName]
-    $imageRef = "${imageName}:${Tag}"
+    $imageRef = "$DockerHubUsername/${imageName}:${Tag}"
 
     Write-Host "`nBuilding '$imageRef'..." -ForegroundColor Yellow
-    Write-Host "  Dockerfile : $($config.dockerfile)" -ForegroundColor Gray
-    Write-Host "  Context    : $($config.context)"    -ForegroundColor Gray
+    Write-Host "  Context : $($config.context)" -ForegroundColor Gray
 
-    $maxRetries  = 3
-    $buildSuccess = $false
-    for ($attempt = 1; $attempt -le $maxRetries; $attempt++) {
-        if ($attempt -gt 1) {
-            $delay = $attempt * 30
-            Write-Host "  Retry $attempt/$maxRetries in ${delay}s..." -ForegroundColor Yellow
-            Start-Sleep -Seconds $delay
-        }
-
-        az acr build `
-            --resource-group $ResourceGroupName `
-            --registry       $ContainerRegistryName `
-            --file           $config.dockerfile `
-            --image          $imageRef `
-            $config.context
-
-        if ($LASTEXITCODE -eq 0) {
-            $buildSuccess = $true
-            break
-        }
-        Write-Host "  Attempt $attempt failed (exit code $LASTEXITCODE)" -ForegroundColor Yellow
-    }
-
-    if (-not $buildSuccess) {
-        Write-Host "FAILED to build '$imageRef' after $maxRetries attempts" -ForegroundColor Red
+    docker build -t $imageRef -f $config.dockerfile $config.context
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "FAILED to build '$imageRef'" -ForegroundColor Red
         $failed += $imageName
-    } else {
-        Write-Host "[OK] '$imageRef' pushed to $ContainerRegistryName" -ForegroundColor Green
+        continue
     }
+
+    docker push $imageRef
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "FAILED to push '$imageRef'" -ForegroundColor Red
+        $failed += $imageName
+        continue
+    }
+
+    Write-Host "[OK] '$imageRef' pushed to Docker Hub" -ForegroundColor Green
 }
 
 if ($failed.Count -gt 0) {
-    throw "The following images failed to build: $($failed -join ', ')"
+    throw "The following images failed: $($failed -join ', ')"
 }
 
 # ── Step 2: Update Container App and Job with new images ──
+if ($SkipContainerUpdate) {
+    Write-Host "`n[OK] Images pushed. Skipping container update (SkipContainerUpdate set)." -ForegroundColor Green
+    exit 0
+}
+
 Write-Host "`n=== Updating Container App and Job ===" -ForegroundColor Cyan
 
 foreach ($imageName in $Images) {
     $config   = $imageConfigs[$imageName]
-    $imageUri = "$acrServer/${imageName}:${Tag}"
+    $imageUri = "$DockerHubUsername/${imageName}:${Tag}"
 
     Write-Host "  Updating $($config.name) -> $imageUri" -ForegroundColor Yellow
 

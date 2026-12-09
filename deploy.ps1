@@ -120,10 +120,53 @@ if ($Destroy -or $SkipBootstrap) {
 }
 
 # --------------------------------------------------------------------------
-# PHASE 1: Infrastructure (Terraform)
+# Read Docker Hub credentials from tfvars
+# --------------------------------------------------------------------------
+$infraDir = Join-Path $PSScriptRoot "infra"
+$dockerHubUsername = ""
+$dockerHubToken    = ""
+
+$ciTfvars = Get-Content (Join-Path $infraDir "ci.auto.tfvars") -ErrorAction SilentlyContinue
+if ($ciTfvars) {
+    $m = $ciTfvars | Select-String 'dockerhub_username\s*=\s*"([^"]+)"'
+    if ($m) { $dockerHubUsername = $m.Matches[0].Groups[1].Value }
+}
+$tfvars = Get-Content (Join-Path $infraDir "terraform.tfvars") -ErrorAction SilentlyContinue
+if ($tfvars) {
+    $m = $tfvars | Select-String 'dockerhub_token\s*=\s*"([^"]+)"'
+    if ($m) { $dockerHubToken = $m.Matches[0].Groups[1].Value }
+}
+
+if (-not $dockerHubUsername -or -not $dockerHubToken) {
+    Write-Host "ERROR: dockerhub_username (ci.auto.tfvars) and dockerhub_token (terraform.tfvars) must both be set." -ForegroundColor Red
+    exit 1
+}
+
+# --------------------------------------------------------------------------
+# PHASE 1: Build & Push Container Images (must happen before Terraform)
+# --------------------------------------------------------------------------
+if (-not $Destroy) {
+    Write-Host "`n=== PHASE 1: Container Images ===" -ForegroundColor Magenta
+
+    & "$scriptsDir\Deploy-Containers.ps1" `
+        -DockerHubUsername    $dockerHubUsername `
+        -DockerHubToken       $dockerHubToken `
+        -ResourceGroupName    "placeholder" `
+        -BackendAppName       "placeholder" `
+        -LoadGenJobName       "placeholder" `
+        -SkipContainerUpdate
+
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Container image build/push failed" -ForegroundColor Red
+        exit 1
+    }
+}
+
+# --------------------------------------------------------------------------
+# PHASE 2: Infrastructure (Terraform)
 # --------------------------------------------------------------------------
 $action = if ($Destroy) { "destroy" } else { "all" }
-Write-Host "`n=== PHASE 1: Infrastructure ($action) ===" -ForegroundColor Magenta
+Write-Host "`n=== PHASE 2: Infrastructure ($action) ===" -ForegroundColor Magenta
 
 & "$scriptsDir\Deploy-Infrastructure.ps1" `
     -Action               $action `
@@ -150,7 +193,6 @@ $tfOutputs = terraform output -json | ConvertFrom-Json
 Pop-Location
 
 $resourceGroupName  = $tfOutputs.resource_group_name.value
-$acrName            = $tfOutputs.container_registry_name.value
 $backendAppName     = $tfOutputs.backend_container_app_name.value
 $backendUrl         = $tfOutputs.backend_container_app_url.value
 $loadgenJobName     = $tfOutputs.load_generator_job_name.value
@@ -159,7 +201,6 @@ $appInsightsName    = $tfOutputs.application_insights_name.value
 $sreAgentPortalUrl  = $tfOutputs.sre_agent_portal_url.value
 
 Write-Host "  Resource Group   : $resourceGroupName"  -ForegroundColor Cyan
-Write-Host "  ACR              : $acrName"             -ForegroundColor Cyan
 Write-Host "  API App          : $backendAppName"      -ForegroundColor Cyan
 Write-Host "  Load Gen Job     : $loadgenJobName"      -ForegroundColor Cyan
 Write-Host "  App Insights     : $appInsightsName"     -ForegroundColor Cyan
@@ -169,15 +210,16 @@ if ($sreAgentPortalUrl) {
 }
 
 # --------------------------------------------------------------------------
-# PHASE 2: Build & Deploy Container Images
+# PHASE 3: Update Container App and Job with pushed images
 # --------------------------------------------------------------------------
-Write-Host "`n=== PHASE 2: Container Images ===" -ForegroundColor Magenta
+Write-Host "`n=== PHASE 3: Update Container Resources ===" -ForegroundColor Magenta
 
 & "$scriptsDir\Deploy-Containers.ps1" `
-    -ContainerRegistryName $acrName `
-    -ResourceGroupName     $resourceGroupName `
-    -BackendAppName        $backendAppName `
-    -LoadGenJobName        $loadgenJobName
+    -DockerHubUsername $dockerHubUsername `
+    -DockerHubToken    $dockerHubToken `
+    -ResourceGroupName $resourceGroupName `
+    -BackendAppName    $backendAppName `
+    -LoadGenJobName    $loadgenJobName
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Container deployment failed" -ForegroundColor Red
@@ -185,9 +227,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # --------------------------------------------------------------------------
-# PHASE 3: Seed Demo Data
+# PHASE 4: Seed Demo Data
 # --------------------------------------------------------------------------
-Write-Host "`n=== PHASE 3: Seed Demo Data ===" -ForegroundColor Magenta
+Write-Host "`n=== PHASE 4: Seed Demo Data ===" -ForegroundColor Magenta
 Write-Host "  Waiting 30s for the API to become healthy..." -ForegroundColor Gray
 Start-Sleep -Seconds 30
 
@@ -219,7 +261,7 @@ if ($apiReady) {
 # PHASE 4: GitHub OIDC Setup (optional)
 # --------------------------------------------------------------------------
 if ($SetupGitHub) {
-    Write-Host "`n=== PHASE 4: GitHub OIDC Setup ===" -ForegroundColor Magenta
+    Write-Host "`n=== PHASE 5: GitHub OIDC Setup ===" -ForegroundColor Magenta
     & "$scriptsDir\New-GitHubOidc.ps1"
     if ($LASTEXITCODE -ne 0) {
         Write-Host "GitHub OIDC setup failed" -ForegroundColor Red
@@ -249,12 +291,12 @@ if ($sreAgentPortalUrl) {
     Write-Host ""
 }
 Write-Host "SRE Demo steps:" -ForegroundColor Yellow
-Write-Host "  1. Inject a bug:   .\tools\Invoke-ChaosBug.ps1 -ContainerRegistryName $acrName -ResourceGroupName $resourceGroupName -BackendAppName $backendAppName" -ForegroundColor White
+Write-Host "  1. Inject a bug:   .\\tools\\Invoke-ChaosBug.ps1 -ResourceGroupName $resourceGroupName -BackendAppName $backendAppName" -ForegroundColor White
 Write-Host "  2. Generate load:  Invoke-RestMethod '$backendUrl/api/demo/simulate-load' -Method POST" -ForegroundColor White
 Write-Host "  3. Watch errors appear in Application Insights '$appInsightsName'" -ForegroundColor White
 Write-Host "  4. SRE Agent investigates and files an ADO bug automatically" -ForegroundColor White
-  Write-Host "  5. GitHub Copilot opens a fix PR - review and merge" -ForegroundColor White
-Write-Host "  6. Revert bug:     .\tools\Invoke-ChaosBug.ps1 -Revert -ContainerRegistryName $acrName -ResourceGroupName $resourceGroupName -BackendAppName $backendAppName" -ForegroundColor White
+Write-Host "  5. GitHub Actions opens a fix PR - review and merge" -ForegroundColor White
+Write-Host "  6. Revert bug:     .\\tools\\Invoke-ChaosBug.ps1 -Revert -ResourceGroupName $resourceGroupName -BackendAppName $backendAppName" -ForegroundColor White
 Write-Host ""
 Write-Host "To seed demo data manually:" -ForegroundColor Yellow
 Write-Host "  Invoke-RestMethod '$backendUrl/api/demo/seed' -Method POST" -ForegroundColor White
