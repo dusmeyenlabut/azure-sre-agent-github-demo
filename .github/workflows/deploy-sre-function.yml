@@ -31,8 +31,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+
+      - name: Short SHA
+        id: sha
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Azure Login (OIDC)
         uses: azure/login@v2
@@ -48,17 +51,17 @@ jobs:
           password: ${{ secrets.TF_VAR_DOCKERHUB_TOKEN }}
 
       - name: Build & Push Docker Image
-        run: |
-          docker build \
-            -t "$IMAGE_NAME:${{ github.sha }}" \
-            -t "$IMAGE_NAME:latest" \
-            apps/sre-function
-          docker push "$IMAGE_NAME:${{ github.sha }}"
-          docker push "$IMAGE_NAME:latest"
+        uses: docker/build-push-action@v5
+        with:
+          context: apps/sre-function
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ steps.sha.outputs.short }}
 
       - name: Update Container App Image
         run: |
           az containerapp update \
             --name            "${{ vars.SRE_WEBHOOK_APP_NAME }}" \
             --resource-group  "${{ vars.AZURE_RESOURCE_GROUP }}" \
-            --image           "$IMAGE_NAME:${{ github.sha }}"
+            --image           "${{ env.IMAGE_NAME }}:${{ steps.sha.outputs.short }}"

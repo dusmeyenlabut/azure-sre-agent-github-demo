@@ -120,58 +120,10 @@ if ($Destroy -or $SkipBootstrap) {
 }
 
 # --------------------------------------------------------------------------
-# PHASE 1: Build & Push Container Images (GitHub Actions)
-# --------------------------------------------------------------------------
-if (-not $Destroy) {
-    Write-Host "`n=== PHASE 1: Container Images (GitHub Actions) ===" -ForegroundColor Magenta
-
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-        Write-Host "  [WARN] gh CLI not found. Skipping image build trigger." -ForegroundColor Yellow
-        Write-Host "  Run 'gh workflow run build-images.yml' manually before Terraform if images are missing." -ForegroundColor Yellow
-    } else {
-        $ghRepo = ""
-        $ciTfvarsPath = Join-Path $PSScriptRoot "infra/ci.auto.tfvars"
-        $ciContent = Get-Content $ciTfvarsPath -ErrorAction SilentlyContinue
-        if ($ciContent) {
-            $ownerMatch = $ciContent | Select-String 'github_owner\s*=\s*"([^"]+)"'
-            $repoMatch  = $ciContent | Select-String 'github_repo\s*=\s*"([^"]+)"'
-            if ($ownerMatch -and $repoMatch) {
-                $ghRepo = "$($ownerMatch.Matches[0].Groups[1].Value)/$($repoMatch.Matches[0].Groups[1].Value)"
-            }
-        }
-
-        if (-not $ghRepo) {
-            Write-Host "  [WARN] Could not read github_owner/github_repo from ci.auto.tfvars. Skipping image build trigger." -ForegroundColor Yellow
-        } else {
-            Write-Host "  Triggering build-images workflow on $ghRepo..." -ForegroundColor Cyan
-            gh workflow run build-images.yml --repo $ghRepo
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host "  [WARN] Could not trigger workflow. Images may already exist." -ForegroundColor Yellow
-            } else {
-                Write-Host "  Waiting for workflow to start..." -ForegroundColor Gray
-                Start-Sleep -Seconds 8
-                $runId = gh run list --workflow=build-images.yml --repo $ghRepo --limit 1 --json databaseId -q '.[0].databaseId' 2>$null
-                if ($runId) {
-                    Write-Host "  Watching run $runId (this may take a few minutes)..." -ForegroundColor Gray
-                    gh run watch $runId --repo $ghRepo --exit-status
-                    if ($LASTEXITCODE -ne 0) {
-                        Write-Host "Image build workflow failed. Check GitHub Actions for details." -ForegroundColor Red
-                        exit 1
-                    }
-                    Write-Host "  [OK] Images pushed to Docker Hub." -ForegroundColor Green
-                } else {
-                    Write-Host "  [WARN] Could not get run ID. Proceeding — images may already exist." -ForegroundColor Yellow
-                }
-            }
-        }
-    }
-}
-
-# --------------------------------------------------------------------------
-# PHASE 2: Infrastructure (Terraform)
+# PHASE 1: Infrastructure (Terraform)
 # --------------------------------------------------------------------------
 $action = if ($Destroy) { "destroy" } else { "all" }
-Write-Host "`n=== PHASE 2: Infrastructure ($action) ===" -ForegroundColor Magenta
+Write-Host "`n=== PHASE 1: Infrastructure ($action) ===" -ForegroundColor Magenta
 
 & "$scriptsDir\Deploy-Infrastructure.ps1" `
     -Action               $action `
