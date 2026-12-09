@@ -1,8 +1,7 @@
-from datetime import datetime, timezone
-
-from fastapi import APIRouter
+from datetime import UTC, datetime
 
 from app.stores.order_store import OrderStore
+from fastapi import APIRouter
 
 router = APIRouter(tags=["health"])
 
@@ -20,5 +19,5 @@ async def health():
         "status": "healthy",
         "version": "1.0.0",
         "cosmos_connected": _order_store._container is not None,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
     }

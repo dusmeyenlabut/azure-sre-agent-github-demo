@@ -1,11 +1,10 @@
 import logging
 import uuid
-from datetime import datetime, timezone
-
-from fastapi import APIRouter
+from datetime import UTC, datetime
 
 from app.routes.orders import build_line_item_summary, order_store
 from app.stores.customer_store import CustomerStore
+from fastapi import APIRouter
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/demo", tags=["demo"])
@@ -33,7 +32,7 @@ async def seed_demo_data():
                 {"sku": "WIDGET-001", "name": "Widget A", "unit_price": 49.99, "quantity": 5},
                 {"sku": "WIDGET-002", "name": "Widget B", "unit_price": 24.99, "quantity": 3},
             ],
-            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "createdAt": datetime.now(UTC).isoformat(),
         },
         {
             "id": "ORD-SEED-002",
@@ -43,7 +42,7 @@ async def seed_demo_data():
                 {"sku": "GADGET-001", "name": "Gadget Pro", "unit_price": 199.99, "quantity": 2},
                 {"sku": "PROMO-SAMPLE", "name": "Free Sample", "unit_price": 9.99, "quantity": 1},
             ],
-            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "createdAt": datetime.now(UTC).isoformat(),
         },
         {
             "id": "ORD-SEED-003",
@@ -53,7 +52,7 @@ async def seed_demo_data():
                 {"sku": "WIDGET-001", "name": "Widget A", "unit_price": 49.99, "quantity": 10},
                 {"sku": "DEMO-UNIT", "name": "Demo Unit", "unit_price": 299.99, "quantity": 1},
             ],
-            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "createdAt": datetime.now(UTC).isoformat(),
         },
     ]
     for o in orders:
@@ -83,7 +82,7 @@ async def simulate_load(orders: int = 5):
             "customerId": f"load-customer-{i % 3}",
             "status": "pending",
             "lineItems": line_items,
-            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "createdAt": datetime.now(UTC).isoformat(),
         }
         await order_store.write(order)
         invoice_lines = [build_line_item_summary(item) for item in line_items]
